@@ -8,11 +8,16 @@ class ApiClient:
         await self.client.aclose()
 
     async def add_source(self, url: str):
+        type_url = 'website'
+
+        if url.startswith('https://t.me/') or url.startswith('@'):
+            type_url = 'telegram'
+
         response = await self.client.post(
             url='/sources',
             json={
                 'url': url,
-                'type': 'website',
+                'type': type_url,
             },
         )
 
