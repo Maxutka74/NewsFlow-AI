@@ -13,7 +13,7 @@ async def create_article(article: Article):
         result = await db['articles'].insert_one(data)
         return result.inserted_id
     except DuplicateKeyError:
-        logger.warning(f'Article %s already exists', article.url)
+        logger.warning('Article %s already exists', article.url)
 
 async def get_all_articles():
     data = db['articles'].find({})

@@ -1,4 +1,3 @@
-import asyncio
 import logging
 
 from pymongo.errors import DuplicateKeyError
@@ -23,6 +22,10 @@ async def get_all_sources():
     data = db['sources'].find()
     return [i async for i in data]
 
+async def get_active_telegram_sources():
+    data = db['sources'].find({'type': 'telegram', 'is_active': True})
+    return [i async for i in data]
+
 async def update_source_status(url: str, is_active: bool):
     change_post = await db['sources'].update_one({'url': url}, {'$set': {'is_active': is_active}})
     return change_post.modified_count
@@ -30,7 +33,3 @@ async def update_source_status(url: str, is_active: bool):
 async def delete_source(url: str):
     delete_post = await db['sources'].delete_one({'url': url})
     return delete_post.deleted_count
-
-if __name__ == '__main__':
-    source = Source(url="https://example.com", type="website")
-    asyncio.run(create_source(source))
