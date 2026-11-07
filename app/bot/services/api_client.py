@@ -1,5 +1,8 @@
 import httpx
 
+from app.core.config import API_SECRET_KEY
+
+
 class ApiClient:
     def __init__(self):
         self.client = httpx.AsyncClient(base_url='http://127.0.0.1:8000')
@@ -29,3 +32,16 @@ class ApiClient:
         )
 
         return response
+
+    async def run_telegram_parser(self):
+        response = await self.client.post(
+            url='/parser/telegram/run',
+            headers={
+                'x-api-key': API_SECRET_KEY
+            },
+            timeout=120
+        )
+        response.raise_for_status()
+        data = response.json()
+
+        return data

@@ -15,6 +15,12 @@ def main_keyboard():
                     text='📰 Переглянути новини',
                     callback_data='view_news'
                 )
+            ],
+            [
+                InlineKeyboardButton(
+                    text='▶️ Запустити парсер',
+                    callback_data='start_parser'
+                )
             ]
         ]
     )

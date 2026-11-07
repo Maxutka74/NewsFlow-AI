@@ -50,3 +50,18 @@ async def cancel_url(callback: CallbackQuery, state: FSMContext):
     await callback.message.answer('❌ Додавання URL скасовано')
     await state.clear()
     await callback.message.edit_reply_markup(reply_markup=None)
+
+@router_url.callback_query(F.data == 'start_parser')
+async def start_parser(callback: CallbackQuery, api_client: ApiClient):
+    await callback.answer()
+    await callback.message.answer('Парсинг розпочався')
+    try:
+        result = await api_client.run_telegram_parser()
+    except httpx.RequestError:
+        await callback.message.answer('❌ API тимчасово недоступний')
+        return
+    except httpx.HTTPStatusError:
+        await callback.message.answer('❌ Помилка сервера під час парсингу')
+        return
+
+    await callback.message.answer(f"✅ Парсинг завершено! 📰 Нових статей: {result['new_articles']}")
