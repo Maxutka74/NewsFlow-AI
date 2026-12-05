@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from telethon import TelegramClient
 
 from app.core.config import TELEGRAM_API_ID, TELEGRAM_API_HASH
@@ -27,7 +25,7 @@ class TelegramParserClient:
         article = []
 
         for post in posts:
-            if post.text.strip():
+            if post.text and post.text.strip():
                 title = post.text.strip().splitlines()[0]
                 url = f"https://t.me/{channel.lstrip('@')}/{post.id}"
                 content = post.text
