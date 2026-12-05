@@ -22,6 +22,10 @@ async def get_all_sources():
     data = db['sources'].find()
     return [i async for i in data]
 
+async def get_active_website_sources():
+    data = db['sources'].find({'type': 'website', 'is_active': True})
+    return [i async for i in data]
+
 async def get_active_telegram_sources():
     data = db['sources'].find({'type': 'telegram', 'is_active': True})
     return [i async for i in data]
