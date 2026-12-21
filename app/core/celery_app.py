@@ -1,4 +1,6 @@
 from celery import Celery
+from celery.schedules import crontab
+
 from app.core.config import CELERY_BROKER_URL
 from celery.signals import worker_shutdown
 
@@ -17,6 +19,16 @@ celery_app.conf.update(
     enable_utc=True,
     task_ignore_result=True,
     broker_connection_retry_on_startup=True,
+    beat_schedule={
+        'collect-telegram-articles': {
+            'task': 'app.task.telegram_task.collect_telegram_task',
+            'schedule': 60 * 5,
+        },
+        'collect-website-articles': {
+            'task': 'app.task.website_task.collect_website_task',
+            'schedule': 60 * 15,
+        }
+    }
 )
 
 celery_app.autodiscover_tasks(

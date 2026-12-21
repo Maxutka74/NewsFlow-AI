@@ -224,3 +224,5 @@ __marimo__/
 
 *.session
 *.session-journal
+
+/celerybeat-schedule*
