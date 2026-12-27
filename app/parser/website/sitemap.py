@@ -4,6 +4,7 @@ from datetime import date, timedelta, datetime
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
+from app.parser.website.exceptions import RETRYABLE_WEBSITE_ERRORS
 from app.parser.website.client import WebsiteParserClient
 
 from curl_cffi.requests.exceptions import (
@@ -83,11 +84,14 @@ async def collect_sitemap_urls(sitemap_url: str, max_depth: int = 3, max_sitemap
     visited = set()
     article_urls = []
 
+    retryable_errors = None
+
     client = WebsiteParserClient()
 
     try:
 
         async def crawl(url, depth):
+            nonlocal retryable_errors
             if (len(visited) >= max_sitemaps) or (len(article_urls) >= max_urls) or (depth > max_depth or url in visited):
                 return
 
@@ -96,6 +100,12 @@ async def collect_sitemap_urls(sitemap_url: str, max_depth: int = 3, max_sitemap
                 data = await client.get_page(url)
 
                 result = parse_sitemap(data)
+
+            except RETRYABLE_WEBSITE_ERRORS as exc:
+                retryable_errors = exc
+                logger.warning("Temporary sitemap error: %s", url)
+                return
+
             except (RequestException, ValueError) as exc:
                 logger.warning("Error crawling %s: %s", url, exc)
                 return
@@ -119,6 +129,9 @@ async def collect_sitemap_urls(sitemap_url: str, max_depth: int = 3, max_sitemap
         await crawl(sitemap_url, 0)
     finally:
         await client.disconnect()
+
+    if not article_urls and retryable_errors is not None:
+        raise retryable_errors
 
     return article_urls
 

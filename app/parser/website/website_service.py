@@ -1,9 +1,11 @@
 import logging
 from datetime import datetime
+from pymongo.errors import AutoReconnect
 
 from app.db.repositories.articles import create_article
 from app.db.repositories.soursec import get_active_website_sources
 from app.models.article import Article
+from app.parser.website.exceptions import RETRYABLE_WEBSITE_ERRORS
 from app.parser.website.parser import parse_website
 
 logger = logging.getLogger(__name__)
@@ -29,11 +31,17 @@ async def collect_website_articles():
 
                     await create_article(new_article)
 
+                except AutoReconnect:
+                    raise
+
                 except Exception:
                     logger.exception(
                         "Failed to process website article: %s",
                         parser_website.get('url')
                     )
+
+        except (AutoReconnect, *RETRYABLE_WEBSITE_ERRORS):
+            raise
 
         except Exception:
             logger.exception(

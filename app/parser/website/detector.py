@@ -5,6 +5,7 @@ import feedparser
 from bs4 import BeautifulSoup
 
 from app.parser.website.client import WebsiteParserClient
+from app.parser.website.exceptions import RETRYABLE_WEBSITE_ERRORS
 
 from curl_cffi.requests.exceptions import (
     HTTPError,
@@ -25,6 +26,7 @@ async def detector(url):
 
     client = WebsiteParserClient()
     feeds = []
+    retryable_error = None
 
     try:
         try:
@@ -45,6 +47,10 @@ async def detector(url):
                     absolute_url = urljoin(url, href)
                     feeds.append(absolute_url)
 
+        except RETRYABLE_WEBSITE_ERRORS as exc:
+            retryable_error = exc
+            logger.warning("Temporary network error: %s", url)
+
         except (RequestException, ValueError):
             logger.warning("Failed to detect RSS: %s", url)
 
@@ -59,10 +65,18 @@ async def detector(url):
                     if parse_feed.entries and rss_url not in feeds:
                         feeds.append(rss_url)
                         break
+
+                except RETRYABLE_WEBSITE_ERRORS as exc:
+                    retryable_error = exc
+                    logger.warning("Temporary RSS error: %s", rss_url)
+
                 except (RequestException, ValueError):
                     logger.warning("RSS unavailable: %s", rss_url)
     finally:
         await client.disconnect()
+
+    if not feeds and retryable_error is not None:
+        raise retryable_error
 
     return feeds
 

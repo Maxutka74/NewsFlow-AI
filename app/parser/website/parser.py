@@ -9,11 +9,13 @@ from app.parser.website.detector import detector, detect_sitemaps
 from app.parser.website.html_parser import collect_html_urls
 from app.parser.website.rss_parser import collect_feed_urls
 from app.parser.website.sitemap import collect_sitemap_urls, sitemap_priority
+from app.parser.website.exceptions import RETRYABLE_WEBSITE_ERRORS
 
 logger = logging.getLogger(__name__)
 
 async def parse_website(website_url: str, max_articles: int = 10) -> list[dict]:
     articles = []
+    retryable_error = None
     semaphore = Semaphore(5)
     max_candidates = max_articles * 5
     batch_size = 5
@@ -24,10 +26,16 @@ async def parse_website(website_url: str, max_articles: int = 10) -> list[dict]:
     find_articles_urls = await discover_articles(website_url, max_candidates)
 
     async def parse_with_limit(url: str):
+        nonlocal retryable_error
         async with semaphore:
             try:
                 parse = await parse_article(url)
                 return parse
+
+            except RETRYABLE_WEBSITE_ERRORS as exc:
+                retryable_error = exc
+                logger.warning("Temporary article error: %s", url)
+
             except Exception:
                 logger.exception("Failed to parse article: %s", url)
 
@@ -45,13 +53,21 @@ async def parse_website(website_url: str, max_articles: int = 10) -> list[dict]:
             if len(articles) >= max_articles:
                 return articles
 
+    if not articles and retryable_error is not None:
+        raise retryable_error
+
     return articles
 
 async def discover_articles(website_url: str, max_urls: int = 100) -> list[str]:
     all_urls = []
+    retryable_error = None
 
     try:
         rss_parser = await detector(website_url)
+
+    except RETRYABLE_WEBSITE_ERRORS as exc:
+        retryable_error = exc
+        rss_parser = []
 
     except Exception:
         logger.exception("Failed to detect RSS: %s", website_url)
@@ -61,6 +77,10 @@ async def discover_articles(website_url: str, max_urls: int = 100) -> list[str]:
         try:
             rss = await collect_feed_urls(feed_url)
             all_urls.extend(rss)
+
+        except RETRYABLE_WEBSITE_ERRORS as exc:
+            retryable_error = exc
+
         except Exception:
             logger.exception("Failed to parse RSS: %s", feed_url)
 
@@ -71,6 +91,11 @@ async def discover_articles(website_url: str, max_urls: int = 100) -> list[str]:
 
     try:
         sitemap_parser = await detect_sitemaps(website_url)
+
+    except RETRYABLE_WEBSITE_ERRORS as exc:
+        retryable_error = exc
+        sitemap_parser = []
+
     except Exception:
         logger.exception("Failed to detect sitemap: %s", website_url)
         sitemap_parser = []
@@ -88,6 +113,10 @@ async def discover_articles(website_url: str, max_urls: int = 100) -> list[str]:
             sitemap = await collect_sitemap_urls(url, max_urls=remaining)
 
             all_urls.extend(sitemap)
+
+        except RETRYABLE_WEBSITE_ERRORS as exc:
+            retryable_error = exc
+
         except Exception:
             logger.exception("Failed to parse sitemap: %s", url)
 
@@ -99,8 +128,15 @@ async def discover_articles(website_url: str, max_urls: int = 100) -> list[str]:
     try:
         add_parser = await collect_html_urls(website_url)
         all_urls.extend(add_parser)
+
+    except RETRYABLE_WEBSITE_ERRORS as exc:
+        retryable_error = exc
+
     except Exception:
         logger.exception("Failed to parse HTML: %s", website_url)
+
+    if not all_urls and retryable_error is not None:
+        raise retryable_error
 
     return list(dict.fromkeys(all_urls))[:max_urls]
 

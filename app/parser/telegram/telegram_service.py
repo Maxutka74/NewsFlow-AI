@@ -1,4 +1,7 @@
 import logging
+from pymongo.errors import AutoReconnect
+from telethon.errors import ServerError
+
 from app.db.repositories.articles import create_article
 from app.db.repositories.soursec import get_active_telegram_sources
 from app.models.article import Article
@@ -28,11 +31,17 @@ async def collect_telegram_articles():
 
                         await create_article(article)
 
+                    except AutoReconnect:
+                        raise
+
                     except Exception:
                         logger.exception(
                             "Failed to process Telegram article: %s",
                             parser_post.get('url')
                         )
+
+            except (AutoReconnect, ConnectionError, TimeoutError, ServerError):
+                raise
 
             except Exception:
                 logger.exception(
